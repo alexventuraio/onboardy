@@ -174,3 +174,173 @@ bin/dev
 ```
 
 Visit `http://localhost:3000` to use the app.
+
+## Diagrams
+
+### Class Diagram
+
+```mermaid
+classDiagram
+    class PolicyDocument {
+        +String title
+        +Text content
+        +Integer status
+        +Integer chunks_count
+        +pending()
+        +processing()
+        +ready()
+        +failed()
+    }
+
+    class PolicyChunk {
+        +Text content
+        +Integer chunk_index
+        +Vector embedding
+        +search(query_embedding, limit)
+    }
+
+    class Conversation {
+        +String title
+    }
+
+    class Message {
+        +String role
+        +Text content
+    }
+
+    class IngestionService {
+        -PolicyDocument document
+        +call()
+        -chunk_text(text)
+        -embed_batch(texts)
+    }
+
+    class SearchService {
+        -String query
+        -Integer limit
+        +call()
+        -embed(text)
+    }
+
+    class QaService {
+        -String question
+        -Conversation conversation
+        +call()
+        -build_context(chunks)
+        -generate_answer(context)
+    }
+
+    class IngestionJob {
+        +perform(policy_document_id)
+    }
+
+    class PolicyDocumentsController {
+        +index()
+        +new()
+        +create()
+        +destroy()
+    }
+
+    class ChatsController {
+        +show()
+        +ask()
+    }
+
+    PolicyDocument "1" --> "*" PolicyChunk : has_many
+    Conversation "1" --> "*" Message : has_many
+    PolicyDocument ..> IngestionJob : after_create_commit
+    IngestionJob ..> IngestionService : calls
+    IngestionService ..> PolicyChunk : creates
+    QaService ..> SearchService : uses
+    QaService ..> Message : creates
+    SearchService ..> PolicyChunk : queries
+    ChatsController ..> QaService : calls
+    PolicyDocumentsController ..> PolicyDocument : manages
+```
+
+### Document Ingestion Flow
+
+```mermaid
+flowchart TD
+    A[User pastes policy text] --> B[PolicyDocumentsController#create]
+    B --> C[(Save PolicyDocument<br/>status: pending)]
+    C --> D{after_create_commit}
+    D --> E[Enqueue IngestionJob<br/>via Solid Queue]
+    E --> F[IngestionService.call]
+    F --> G[Update status: processing]
+    G --> H[Split text into chunks<br/>~2000 chars, ~200 overlap]
+    H --> I[Send chunks to OpenAI<br/>text-embedding-3-small]
+    I --> J{Embedding<br/>successful?}
+    J -->|Yes| K[Save PolicyChunks<br/>with vectors to pgvector]
+    K --> L[Update status: ready]
+    J -->|No| M[Update status: failed]
+    L --> N[Document ready for Q&A]
+
+    style A fill:#e0e7ff,stroke:#4f46e5
+    style N fill:#d1fae5,stroke:#059669
+    style M fill:#fee2e2,stroke:#dc2626
+```
+
+### RAG Question Answering Flow
+
+```mermaid
+flowchart TD
+    A[User asks a question] --> B[ChatsController#ask]
+    B --> C[QaService.call]
+    C --> D[(Save user message<br/>to Conversation)]
+    D --> E[SearchService.call]
+    E --> F[Embed question via<br/>OpenAI text-embedding-3-small]
+    F --> G[(pgvector nearest neighbor<br/>cosine distance search)]
+    G --> H[Return top 5<br/>matching chunks]
+    H --> I[Build context with<br/>document titles]
+    I --> J[Send to GPT-4o-mini<br/>with grounding prompt]
+    J --> K{Context contains<br/>relevant info?}
+    K -->|Yes| L[Generate answer<br/>with source citations]
+    K -->|No| M[Respond: I couldn't find<br/>information about that]
+    L --> N[(Save assistant message<br/>to Conversation)]
+    M --> N
+    N --> O[Return Turbo Stream<br/>update to chat UI]
+
+    style A fill:#e0e7ff,stroke:#4f46e5
+    style O fill:#d1fae5,stroke:#059669
+```
+
+### Request Sequence Diagram
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Browser
+    participant ChatsController
+    participant QaService
+    participant SearchService
+    participant OpenAI
+    participant PostgreSQL
+
+    User->>Browser: Types question & clicks Send
+    Browser->>ChatsController: POST /chats/:id/ask
+    ChatsController->>QaService: call(question, conversation)
+
+    Note over QaService: Save user message
+    QaService->>PostgreSQL: INSERT message (role: user)
+
+    QaService->>SearchService: call(question)
+    SearchService->>OpenAI: Embed question<br/>text-embedding-3-small
+    OpenAI-->>SearchService: 1536-dim vector
+
+    SearchService->>PostgreSQL: nearest_neighbors<br/>cosine distance, LIMIT 5
+    PostgreSQL-->>SearchService: Top 5 PolicyChunks
+
+    SearchService-->>QaService: Relevant chunks + documents
+
+    Note over QaService: Build grounding prompt
+    QaService->>OpenAI: Chat completion<br/>GPT-4o-mini, temp 0.3
+    OpenAI-->>QaService: Grounded answer with citations
+
+    Note over QaService: Save assistant message
+    QaService->>PostgreSQL: INSERT message (role: assistant)
+
+    QaService-->>ChatsController: Done
+    ChatsController-->>Browser: Turbo Stream update
+    Browser-->>User: Answer appears in chat
+```
