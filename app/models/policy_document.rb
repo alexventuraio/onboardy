@@ -1,7 +1,12 @@
 class PolicyDocument < ApplicationRecord
   has_many :policy_chunks, dependent: :destroy
 
-  enum :status, { pending: 0, processing: 1, ready: 2, failed: 3 }
+  enum :status, {
+    pending: 0,
+    processing: 1,
+    ready: 2,
+    failed: 3
+  }
 
   validates :title, :content, presence: true
 

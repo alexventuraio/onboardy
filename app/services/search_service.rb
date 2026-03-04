@@ -6,6 +6,7 @@ class SearchService
 
   def call
     query_embedding = embed(@query)
+
     PolicyChunk.search(query_embedding, limit: @limit).includes(:policy_document)
   end
 
@@ -13,12 +14,14 @@ class SearchService
 
   def embed(text)
     client = OpenAI::Client.new
+
     response = client.embeddings(
       parameters: {
         model: "text-embedding-3-small",
         input: text
       }
     )
+
     response.dig("data", 0, "embedding")
   end
 end

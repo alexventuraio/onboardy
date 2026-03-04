@@ -23,7 +23,9 @@ class IngestionService
     @document.ready!
   rescue => e
     @document.failed!
+
     Rails.logger.error("Ingestion failed for document #{@document.id}: #{e.message}")
+
     raise
   end
 
@@ -56,6 +58,7 @@ class IngestionService
 
   def embed_batch(texts)
     client = OpenAI::Client.new
+
     responses = texts.each_slice(100).flat_map do |batch|
       response = client.embeddings(
         parameters: {
@@ -63,8 +66,10 @@ class IngestionService
           input: batch
         }
       )
+
       response.dig("data").map { |d| d["embedding"] }
     end
+
     responses
   end
 end
