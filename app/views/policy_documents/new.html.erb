@@ -1,0 +1,33 @@
+<div class="max-w-2xl mx-auto">
+  <div class="mb-8">
+    <h1 class="text-2xl font-bold text-gray-900">Add Policy Document</h1>
+    <p class="text-sm text-gray-500 mt-1">Paste the full text of your HR policy document below</p>
+  </div>
+
+  <%= form_with model: @document, class: "space-y-6" do |f| %>
+    <% if @document.errors.any? %>
+      <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+        <ul class="text-sm text-red-800 list-disc list-inside">
+          <% @document.errors.full_messages.each do |msg| %>
+            <li><%= msg %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <div>
+      <%= f.label :title, class: "block text-sm font-medium text-gray-700 mb-1" %>
+      <%= f.text_field :title, class: "w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm", placeholder: "e.g., PTO Policy 2025" %>
+    </div>
+
+    <div>
+      <%= f.label :content, "Policy Text", class: "block text-sm font-medium text-gray-700 mb-1" %>
+      <%= f.text_area :content, rows: 16, class: "w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm font-mono", placeholder: "Paste the full policy text here..." %>
+    </div>
+
+    <div class="flex items-center gap-4">
+      <%= f.submit "Upload & Process", class: "bg-indigo-600 text-white hover:bg-indigo-700 font-medium px-6 py-2.5 rounded-lg transition-colors text-sm cursor-pointer" %>
+      <%= link_to "Cancel", policy_documents_path, class: "text-sm text-gray-500 hover:text-gray-700" %>
+    </div>
+  <% end %>
+</div>

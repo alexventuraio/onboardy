@@ -1,0 +1,25 @@
+<div class="flex flex-col h-[calc(100vh-10rem)] w-full" data-controller="scroll-bottom">
+  <div class="mb-4">
+    <h1 class="text-2xl font-bold text-gray-900">HR Policy Chat</h1>
+    <p class="text-sm text-gray-500">Ask questions about your company's HR policies</p>
+  </div>
+
+  <div class="flex-1 overflow-y-auto bg-white rounded-xl border border-gray-200 p-6 mb-4" data-scroll-bottom-target="container" id="messages">
+    <%= turbo_frame_tag "messages" do %>
+      <%= render partial: "chats/messages", locals: { messages: @messages } %>
+    <% end %>
+  </div>
+
+  <%= form_with url: ask_chat_path(@conversation), method: :post, class: "flex gap-3", data: { controller: "chat-form", action: "turbo:submit-start->chat-form#loading turbo:submit-end->chat-form#complete" } do |f| %>
+    <div class="flex-1 relative">
+      <%= f.text_field :question, placeholder: "Ask about your HR policies...", class: "w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm pr-4", autocomplete: "off", data: { chat_form_target: "input" } %>
+    </div>
+    <button type="submit" class="bg-indigo-600 text-white hover:bg-indigo-700 font-medium px-6 py-2.5 rounded-lg transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2" data-chat-form-target="button">
+      <span data-chat-form-target="buttonText">Send</span>
+      <svg data-chat-form-target="spinner" class="hidden animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+      </svg>
+    </button>
+  <% end %>
+</div>
